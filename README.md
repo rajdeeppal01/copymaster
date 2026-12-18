@@ -67,13 +67,23 @@ playwright install chromium
 # 3. Configure environment (set COPYMASTER_GEMINI_API_KEY for live Gemini 2.5 Flash triage)
 copy .env.example .env
 
-# 4. Run an active look-alike scan via CLI
+# 4. Run database migrations (Alembic)
+copymaster migrate
+
+# 5. Run an active look-alike scan via CLI
 copymaster scan paypal.com --max 80
 
-# 5. Launch the FastAPI + HTMX/Tailwind Threat-Hunting Dashboard
+# 6. Launch the FastAPI + HTMX/Tailwind Threat-Hunting Dashboard
 copymaster serve
 # Open http://127.0.0.1:8000
+# Enable auth via COPYMASTER_AUTH_ENABLED=true in .env (API key + /login session cookie)
 ```
+
+## Scheduled Scans & CI
+
+- **Local recurring scans:** `copymaster schedule --interval 360` (or `--once` for cron/Task Scheduler).
+- **Production ARQ cron jobs:** Automatically scheduled in `WorkerSettings.cron_jobs` (`cron_rescan_all_brands` daily and `cron_refresh_stale_baselines` weekly).
+- **CI:** GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `ruff check`, Alembic `upgrade`/`downgrade`/`upgrade` verification, `pytest --cov`, and `docker compose config` validation on every push and PR.
 
 ## Production Stack (Docker Compose)
 

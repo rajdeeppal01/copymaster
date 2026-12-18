@@ -202,6 +202,45 @@ def import_nrd(
 
 
 @app.command()
+def migrate(
+    revision: str = typer.Option("head", "--revision", help="Alembic target revision (default: head)"),
+) -> None:
+    """Apply Alembic database migrations."""
+    from alembic.config import Config
+
+    from alembic import command
+
+    ini_path = Path(__file__).resolve().parents[2] / "alembic.ini"
+    cfg = Config(str(ini_path))
+    command.upgrade(cfg, revision)
+    console.print(f"[green]Database migrated cleanly to revision: {revision}[/green]")
+
+
+@app.command()
+def schedule(
+    interval_minutes: int = typer.Option(360, "--interval", help="Rescan interval in minutes (default: 6h)"),
+    once: bool = typer.Option(False, "--once", help="Run one scheduled pass immediately and exit"),
+) -> None:
+    """Run recurring brand rescans without Redis/ARQ (for local or single-node deployments)."""
+    from copymaster.workers.tasks import cron_rescan_all_brands
+
+    async def _run() -> None:
+        await init_db()
+        try:
+            while True:
+                console.print("[cyan]Running scheduled brand rescan pass...[/cyan]")
+                outcome = await cron_rescan_all_brands({})
+                console.print(f"[green]Completed pass for {outcome['brands_scanned']} brand(s).[/green]")
+                if once:
+                    break
+                await asyncio.sleep(max(60, interval_minutes * 60))
+        finally:
+            await close_db()
+
+    asyncio.run(_run())
+
+
+@app.command()
 def serve(
     host: str = typer.Option("127.0.0.1", "--host"),
     port: int = typer.Option(8000, "--port"),
