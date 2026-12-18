@@ -1,0 +1,18 @@
+FROM mcr.microsoft.com/playwright/python:v1.49.0-noble
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY config ./config
+
+RUN pip install --no-cache-dir ".[postgres,workers,storage,openai]"
+
+# Run Playwright inspection worker strictly as unprivileged user
+RUN useradd -m -u 10001 inspector && chown -R inspector:inspector /app
+USER inspector
+
+CMD ["arq", "copymaster.workers.tasks.WorkerSettings"]
