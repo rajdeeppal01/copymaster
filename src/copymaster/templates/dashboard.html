@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="live-alert-banner" class="hidden mb-4 px-4 py-2.5 rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-200 text-sm font-medium"></div>
+
+<!-- KPI Strip -->
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+  <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+    <div class="text-xs text-slate-400">Watched Brands</div>
+    <div class="text-2xl font-bold mt-1 text-slate-100">{{ stats.brands }}</div>
+  </div>
+  <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+    <div class="text-xs text-slate-400">Tracked Look-Alikes</div>
+    <div class="text-2xl font-bold mt-1 text-cyan-300">{{ stats.total_candidates }}</div>
+  </div>
+  <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+    <div class="text-xs text-slate-400">High-Risk (&ge;65)</div>
+    <div class="text-2xl font-bold mt-1 text-rose-400">{{ stats.high_risk }}</div>
+  </div>
+  <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+    <div class="text-xs text-slate-400">Noise Suppressed</div>
+    <div class="text-2xl font-bold mt-1 text-emerald-400">{{ stats.suppressed }}</div>
+    <div class="text-[11px] text-slate-500">Defensive / Parked / Allowlisted</div>
+  </div>
+  <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+    <div class="text-xs text-slate-400">Active VLM Backend</div>
+    <div class="text-base font-semibold mt-1 text-amber-300 uppercase">{{ vlm_provider }}</div>
+    <div class="text-[11px] text-slate-400 truncate">{{ vlm_model }}</div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <!-- Left Column: Brand Watchlist + Alerts -->
+  <div class="lg:col-span-4 space-y-6">
+    <!-- Add Brand Card -->
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3">Add Watched Brand</h2>
+      <form method="post" action="/ui/brands" class="space-y-2.5 text-sm">
+        <input name="name" required placeholder="Brand name (e.g. PayPal)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-slate-100 placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+        <input name="primary_domain" required placeholder="Primary domain (e.g. paypal.com)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-slate-100 placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+        <input name="keywords" placeholder="Keywords CSV (optional, default SLD)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-slate-100 placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+        <input name="allowlist_domains" placeholder="Allowlist domains CSV (e.g. paypal.me)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-slate-100 placeholder-slate-500 focus:border-cyan-400 focus:outline-none" />
+        <button type="submit" class="w-full rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-1.5 transition">Add to Watchlist</button>
+      </form>
+    </section>
+
+    <!-- Brands List -->
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-200">Brand Watchlist</h2>
+        <a href="/" class="text-xs text-cyan-400 hover:underline">Show All</a>
+      </div>
+      {% if brands %}
+      <div class="space-y-3">
+        {% for b in brands %}
+        <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <a href="/?brand_id={{ b.id }}" class="font-semibold text-slate-100 hover:text-cyan-300">{{ b.name }}</a>
+              <div class="text-xs font-mono text-slate-400">{{ b.primary_domain }}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <a href="/api/brands/{{ b.id }}/stix" class="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">STIX</a>
+              <form hx-post="/ui/brands/{{ b.id }}/scan" hx-target="#scan-msg-{{ b.id }}" hx-swap="innerHTML">
+                <input type="hidden" name="max_candidates" value="150" />
+                <button type="submit" class="text-[11px] px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 font-medium">Run Scan</button>
+              </form>
+            </div>
+          </div>
+          <div id="scan-msg-{{ b.id }}" class="mt-2"></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-slate-500">No brands configured yet. Add one above or run <code class="text-slate-300">copymaster scan</code>.</p>
+      {% endif %}
+    </section>
+
+    <!-- Recent Alerts -->
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-200">Recent Alerts</h2>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300">{{ stats.open_alerts }} open</span>
+      </div>
+      {% if alerts %}
+      <div class="space-y-2.5">
+        {% for a in alerts %}
+        <a href="/domains/{{ a.candidate_id }}" class="block rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-950/60 p-2.5">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="uppercase font-semibold {% if a.severity == 'critical' %}text-rose-400{% elif a.severity == 'high' %}text-amber-400{% else %}text-cyan-300{% endif %}">{{ a.severity }}</span>
+            <span class="font-mono text-slate-400">{{ a.risk_score }}/100</span>
+          </div>
+          <div class="text-xs font-medium text-slate-200 truncate">{{ a.title }}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{{ a.summary }}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-slate-500">No high-severity alerts triggered yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Right Column: Candidate Look-Alike Queue -->
+  <div class="lg:col-span-8">
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-slate-200">Discovered Look-Alike Domains</h2>
+        <div class="flex items-center gap-2 text-xs">
+          <button
+            hx-get="/ui/candidates-table?hide_noise=true{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}"
+            hx-target="#candidates-container"
+            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">
+            Active &amp; Threats
+          </button>
+          <button
+            hx-get="/ui/candidates-table?hide_noise=false{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}"
+            hx-target="#candidates-container"
+            class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">
+            Include Suppressed
+          </button>
+          <button
+            hx-get="/ui/candidates-table?status=confirmed_phishing{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}"
+            hx-target="#candidates-container"
+            class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30">
+            Confirmed Phishing
+          </button>
+        </div>
+      </div>
+
+      <div
+        id="candidates-container"
+        hx-get="/ui/candidates-table?hide_noise={{ 'true' if hide_noise else 'false' }}{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}"
+        hx-trigger="refreshCandidates from:body">
+        {% include "partials/candidates_table.html" %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}CopyMaster — Threat-Hunting Platform{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight text-slate-100">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-sm font-mono">CM</span>
+        <span>CopyMaster</span>
+        <span class="text-xs font-normal text-slate-400 hidden sm:inline">Visual &amp; VLM Look-Alike Threat Platform</span>
+      </a>
+      <div class="flex items-center gap-3 text-xs">
+        <a href="/api/domains/export.csv" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Export CSV</a>
+        <a href="/docs" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">OpenAPI Docs</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    (function () {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/alerts`);
+      ws.onmessage = (evt) => {
+        const banner = document.getElementById("live-alert-banner");
+        if (!banner) return;
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.type === "alert") {
+            banner.classList.remove("hidden");
+            banner.textContent = `[LIVE ${msg.data.severity.toUpperCase()}] ${msg.data.title} — Score ${msg.data.risk_score}/100`;
+            if (window.htmx) {
+              htmx.trigger("#candidates-container", "refreshCandidates");
+            }
+          }
+        } catch (e) {}
+      };
+    })();
+  </script>
+</body>
+</html>

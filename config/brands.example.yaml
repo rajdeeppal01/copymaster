@@ -1,0 +1,22 @@
+brands:
+  - name: "PayPal"
+    primary_domain: "paypal.com"
+    keywords:
+      - "paypal"
+    allowlist_domains:
+      - "paypal.com"
+      - "paypal.me"
+      - "paypalcorp.com"
+      - "paypalobjects.com"
+    allowlist_mx_patterns:
+      - "paypalcorp.com"
+      - "paypal.com"
+    allowlist_asns: []
+    tlds:
+      - "com"
+      - "net"
+      - "org"
+      - "co"
+      - "io"
+      - "xyz"
+      - "top"

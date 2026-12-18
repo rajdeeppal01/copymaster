@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ candidate.domain }} — CopyMaster Investigation{% endblock %}
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <a href="/" class="text-xs text-cyan-400 hover:underline">&larr; Back to Dashboard</a>
+    <h1 class="text-2xl font-mono font-bold text-slate-100 mt-1">{{ candidate.domain }}</h1>
+    <div class="text-xs text-slate-400 flex flex-wrap gap-3 mt-1">
+      <span>Punycode: <code class="text-slate-200">{{ candidate.punycode }}</code></span>
+      <span>Target: <strong class="text-slate-200">{{ brand.name }}</strong> ({{ brand.primary_domain }})</span>
+      <span>Mutation: <code class="text-cyan-300">{{ candidate.fuzzer }}</code> via <code>{{ candidate.discovery_source }}</code></span>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <form method="post" action="/ui/domains/{{ candidate.id }}/inspect">
+      <button type="submit" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs">Re-Inspect + VLM Triage</button>
+    </form>
+    <a href="/api/domains/{{ candidate.id }}/evidence.zip" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold text-xs">Download Takedown Evidence ZIP</a>
+  </div>
+</div>
+
+<!-- Side-by-Side Visual Comparison -->
+<section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 mb-6">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-sm font-semibold text-slate-200">Side-by-Side Visual Comparison</h2>
+    {% if latest_inspection %}
+    <div class="flex items-center gap-3 text-xs">
+      <span>Visual Similarity: <strong class="text-cyan-300">{{ (latest_inspection.visual_similarity * 100) | round(1) }}%</strong></span>
+      <span>DOM Similarity: <strong class="text-cyan-300">{{ (latest_inspection.dom_similarity * 100) | round(1) }}%</strong></span>
+      <span>Password Field: <strong class="{% if latest_inspection.has_password_field %}text-rose-400{% else %}text-slate-400{% endif %}">{{ latest_inspection.has_password_field }}</strong></span>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-800 bg-slate-950 p-3">
+      <div class="text-xs font-medium text-rose-300 mb-2">Suspicious Candidate ({{ candidate.domain }})</div>
+      {% if latest_inspection and latest_inspection.screenshot_key %}
+        <img src="/api/artifacts/{{ latest_inspection.screenshot_key }}" alt="Candidate Screenshot" class="rounded border border-slate-800 w-full object-contain max-h-80" />
+      {% else %}
+        <div class="h-56 flex items-center justify-center text-xs text-slate-500 border border-dashed border-slate-800 rounded">No screenshot captured yet.</div>
+      {% endif %}
+    </div>
+    <div class="rounded-lg border border-slate-800 bg-slate-950 p-3">
+      <div class="text-xs font-medium text-emerald-300 mb-2">Legitimate Brand Baseline ({{ brand.primary_domain }})</div>
+      {% if brand.baseline_screenshot_key %}
+        <img src="/api/artifacts/{{ brand.baseline_screenshot_key }}" alt="Brand Baseline Screenshot" class="rounded border border-slate-800 w-full object-contain max-h-80" />
+      {% else %}
+        <div class="h-56 flex items-center justify-center text-xs text-slate-500 border border-dashed border-slate-800 rounded">Baseline not captured yet (POST /api/brands/{{ brand.id }}/baseline).</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <!-- VLM Triage Card -->
+  <div class="lg:col-span-6 space-y-6">
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-200">Multimodal VLM Triage Verdict</h2>
+        <span class="text-xl font-mono font-bold {% if candidate.final_score >= 75 %}text-rose-400{% elif candidate.final_score >= 45 %}text-amber-300{% else %}text-emerald-300{% endif %}">{{ candidate.final_score }}/100</span>
+      </div>
+
+      {% if latest_inspection and latest_inspection.vlm_verdict %}
+      <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+        <div class="rounded bg-slate-950 p-2.5 border border-slate-800">
+          <div class="text-slate-500">Verdict</div>
+          <div class="font-semibold text-rose-300 mt-0.5">{{ latest_inspection.vlm_verdict }}</div>
+        </div>
+        <div class="rounded bg-slate-950 p-2.5 border border-slate-800">
+          <div class="text-slate-500">Confidence &amp; Action</div>
+          <div class="font-semibold text-amber-300 mt-0.5">{{ ((latest_inspection.vlm_confidence or 0) * 100) | round(0) }}% &middot; {{ latest_inspection.vlm_recommended_action }}</div>
+        </div>
+        <div class="rounded bg-slate-950 p-2.5 border border-slate-800">
+          <div class="text-slate-500">Provider / Model</div>
+          <div class="font-mono text-slate-200 mt-0.5">{{ latest_inspection.vlm_provider }} / {{ latest_inspection.vlm_model }}</div>
+        </div>
+        <div class="rounded bg-slate-950 p-2.5 border border-slate-800">
+          <div class="text-slate-500">Credential Intent</div>
+          <div class="font-semibold text-slate-200 mt-0.5">{{ latest_inspection.vlm_credential_intent }}</div>
+        </div>
+      </div>
+
+      <div class="text-xs font-semibold text-slate-300 mb-1.5">Evidence Reasoning</div>
+      <ul class="list-disc pl-5 space-y-1 text-xs text-slate-300">
+        {% for reason in latest_inspection.vlm_reasoning %}
+        <li>{{ reason }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-xs text-slate-500">VLM triage has not been executed for this domain yet.</p>
+      {% endif %}
+
+      <div class="mt-4 pt-3 border-t border-slate-800">
+        <div class="text-xs font-semibold text-slate-300 mb-2">Analyst Verdict Override</div>
+        <form method="post" action="/ui/domains/{{ candidate.id }}/verdict" class="flex gap-2">
+          <select name="status" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100">
+            {% for opt in ["confirmed_phishing", "likely_phishing", "suspicious", "parked", "benign_defensive", "allowlisted", "dismissed"] %}
+            <option value="{{ opt }}" {% if candidate.status == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-100">Update Status</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Explainable Score Breakdown -->
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3">Explainable Risk Score Breakdown</h2>
+      <div class="space-y-1.5 text-xs font-mono">
+        {% for key, pts in candidate.score_breakdown.items() %}
+        <div class="flex justify-between py-1 border-b border-slate-800/60">
+          <span class="text-slate-300">{{ key }}</span>
+          <span class="{% if pts > 0 %}text-rose-300{% elif pts < 0 %}text-emerald-300{% else %}text-slate-400{% endif %}">{{ "%+d"|format(pts) if pts != 0 else "0" }}</span>
+        </div>
+        {% else %}
+        <p class="text-slate-500 font-sans">No score components recorded.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <!-- Infrastructure & Lifecycle Timeline -->
+  <div class="lg:col-span-6 space-y-6">
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3">DNS, Network &amp; Registration Telemetry</h2>
+      <dl class="grid grid-cols-3 gap-y-2 text-xs">
+        <dt class="text-slate-400">Status / Noise</dt>
+        <dd class="col-span-2 text-slate-200">{{ candidate.status }} {% if candidate.noise_reason %}— {{ candidate.noise_reason }}{% endif %}</dd>
+
+        <dt class="text-slate-400">A Records</dt>
+        <dd class="col-span-2 font-mono text-slate-200">{{ candidate.dns_a | join(", ") if candidate.dns_a else "None" }}</dd>
+
+        <dt class="text-slate-400">MX Records</dt>
+        <dd class="col-span-2 font-mono text-amber-300">{{ candidate.dns_mx | join(", ") if candidate.dns_mx else "None" }}</dd>
+
+        <dt class="text-slate-400">NS Records</dt>
+        <dd class="col-span-2 font-mono text-slate-300">{{ candidate.dns_ns | join(", ") if candidate.dns_ns else "None" }}</dd>
+
+        <dt class="text-slate-400">ASN / Org</dt>
+        <dd class="col-span-2 text-slate-200">{{ candidate.ip_asn or "—" }} {{ candidate.ip_org or "" }} {% if candidate.ip_country %}({{ candidate.ip_country }}){% endif %}</dd>
+
+        <dt class="text-slate-400">Registrar / Age</dt>
+        <dd class="col-span-2 text-slate-200">{{ candidate.registrar or "Unknown" }} ({{ candidate.domain_age_days if candidate.domain_age_days is not none else "?" }} days)</dd>
+      </dl>
+    </section>
+
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3">Lifecycle History &amp; Snapshots</h2>
+      {% if candidate.lifecycle_events %}
+      <div class="space-y-2 mb-4">
+        {% for ev in candidate.lifecycle_events %}
+        <div class="rounded bg-amber-500/10 border border-amber-500/30 p-2 text-xs">
+          <span class="font-semibold text-amber-300">{{ ev.event }}</span>
+          <span class="text-slate-300 ml-1">{{ ev.detail }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="space-y-2 text-xs">
+        {% for s in snapshots %}
+        <div class="rounded bg-slate-950/70 border border-slate-800 p-2 font-mono">
+          <div class="text-slate-400">{{ s.captured_at }}</div>
+          <div class="text-slate-200">A: {{ s.dns_a | join(", ") or "—" }} | MX: {{ s.dns_mx | join(", ") or "—" }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

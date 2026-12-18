@@ -1,0 +1,31 @@
+# Known defensive brand-protection registrars, nameservers, and sinkhole MX hosts.
+# Matches here are classified as `benign_defensive` so analysts avoid chasing brand-owned domains.
+
+mx_patterns:
+  - "markmonitor.com"
+  - "bh.markmonitor.com"
+  - "cscdns.net"
+  - "cscprotectsbrands.com"
+  - "safenames.net"
+  - "netnames.net"
+  - "brandshield"
+  - "corpdomains.com"
+  - "comlaude.com"
+
+ns_patterns:
+  - "markmonitor.com"
+  - "cscdns.net"
+  - "cscdns.uk"
+  - "safenames.org"
+  - "safenames.net"
+  - "comlaude.co.uk"
+  - "comlaude-dns.com"
+
+registrar_patterns:
+  - "markmonitor"
+  - "csc corporate domains"
+  - "corporation service company"
+  - "safenames"
+  - "com laude"
+  - "nom-iq"
+  - "brandmonitor"

@@ -1,0 +1,39 @@
+# Known domain parking providers (MX, NS, IP, and HTML signatures).
+# Matches here are tagged as `parked` and de-prioritized unless a lifecycle change occurs.
+
+mx_patterns:
+  - "above.com"
+  - "park-mx.above.com"
+  - "sedoparking.com"
+  - "bodis.com"
+  - "parkingcrew.net"
+  - "h-email.net"
+  - "mail.nickstel.com"
+  - "mail.b-io.co"
+  - "dan.com"
+  - "afternic.com"
+  - "hugedomains.com"
+
+ns_patterns:
+  - "sedoparking.com"
+  - "parkingcrew.net"
+  - "bodis.com"
+  - "above.com"
+  - "dan.com"
+  - "afternic.com"
+  - "domaincontrol.com"
+  - "cashparking.com"
+  - "voodoo.com"
+  - "namebrightdns.com"
+  - "sav.com"
+
+html_markers:
+  - "this domain is for sale"
+  - "buy this domain"
+  - "sedoparking"
+  - "parkingcrew"
+  - "inquire about this domain"
+  - "domain may be for sale"
+  - "afternic"
+  - "hugedomains.com"
+  - "bodis.com"
