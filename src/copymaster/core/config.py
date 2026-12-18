@@ -68,6 +68,19 @@ class Settings(BaseSettings):
     slack_webhook_url: str | None = None
     generic_webhook_url: str | None = None
 
+    # Authentication & Security (enable in production)
+    auth_enabled: bool = False
+    api_key: str = "dev-copymaster-api-key-change-me"
+    admin_username: str = "admin"
+    admin_password: str = "change-me-admin"
+    secret_key: str = "dev-session-secret-change-me-in-prod"
+    session_ttl_seconds: int = 86400
+
+    # Scheduled Scans
+    scan_cron_hour_utc: int = 2
+    scan_max_candidates_scheduled: int = 250
+    baseline_max_age_days: int = 7
+
     @field_validator("dns_nameservers", mode="before")
     @classmethod
     def _parse_nameservers(cls, value: object) -> list[str]:

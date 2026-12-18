@@ -10,6 +10,7 @@ from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from copymaster.core.auth import require_api_auth
 from copymaster.core.database import get_db
 from copymaster.core.models import Brand, CandidateDomain, Inspection
 from copymaster.core.schemas import CandidateRead, InspectionRead, VerdictOverrideRequest
@@ -17,7 +18,7 @@ from copymaster.core.storage import get_storage
 from copymaster.pipeline import PhishHuntingPipeline
 from copymaster.triage.evidence import build_evidence_bundle_zip
 
-router = APIRouter(prefix="/api/domains", tags=["domains"])
+router = APIRouter(prefix="/api/domains", tags=["domains"], dependencies=[Depends(require_api_auth)])
 
 
 @router.get("", response_model=list[CandidateRead])

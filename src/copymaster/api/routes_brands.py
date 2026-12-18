@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from copymaster.alerting.stix_export import build_stix_bundle
+from copymaster.core.auth import require_api_auth
 from copymaster.core.database import get_db, session_scope
 from copymaster.core.models import Brand, CandidateDomain
 from copymaster.core.schemas import BrandCreate, BrandRead, ScanRequest
@@ -15,7 +16,7 @@ from copymaster.discovery.normalize import extract_sld, to_punycode
 from copymaster.inspection.baseline import capture_brand_baseline
 from copymaster.pipeline import PhishHuntingPipeline
 
-router = APIRouter(prefix="/api/brands", tags=["brands"])
+router = APIRouter(prefix="/api/brands", tags=["brands"], dependencies=[Depends(require_api_auth)])
 
 
 @router.get("", response_model=list[BrandRead])

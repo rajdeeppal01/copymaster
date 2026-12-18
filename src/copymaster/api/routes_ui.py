@@ -11,6 +11,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from copymaster.api.routes_brands import _run_brand_scan_bg
+from copymaster.core.auth import (
+    SESSION_COOKIE_NAME,
+    create_session_token,
+    require_ui_auth,
+    verify_admin_credentials,
+)
 from copymaster.core.config import get_settings
 from copymaster.core.database import get_db
 from copymaster.core.models import Alert, Brand, CandidateDomain, DomainSnapshot, Inspection
@@ -21,7 +27,54 @@ from copymaster.pipeline import PhishHuntingPipeline
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-router = APIRouter(tags=["ui"])
+auth_router = APIRouter(tags=["auth"])
+router = APIRouter(tags=["ui"], dependencies=[Depends(require_ui_auth)])
+
+
+@auth_router.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request, next: str = "/") -> HTMLResponse:
+    safe_next = next if next.startswith("/") and not next.startswith("//") else "/"
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"next_url": safe_next, "error": None},
+    )
+
+
+@auth_router.post("/login", response_model=None)
+async def login_submit(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    next_url: str = Form(default="/"),
+) -> HTMLResponse | RedirectResponse:
+    safe_next = next_url if next_url.startswith("/") and not next_url.startswith("//") else "/"
+    settings = get_settings()
+    if not verify_admin_credentials(username, password, settings):
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"next_url": safe_next, "error": "Invalid username or password."},
+            status_code=401,
+        )
+    token = create_session_token(username.strip(), settings)
+    resp = RedirectResponse(url=safe_next, status_code=303)
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.env == "production",
+    )
+    return resp
+
+
+@auth_router.post("/logout")
+async def logout_submit() -> RedirectResponse:
+    resp = RedirectResponse(url="/login", status_code=303)
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
 
 
 @router.get("/", response_class=HTMLResponse)
